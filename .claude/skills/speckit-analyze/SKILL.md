@@ -178,7 +178,8 @@ Output a Markdown report (no file writes) with the following structure:
 
 At end of report, output a concise Next Actions block:
 
-- If CRITICAL issues exist: Recommend resolving before `speckit-implement`
+- If CRITICAL issues exist: Recommend resolving them (or putting them to the owner through `speckit-readiness`) before `speckit-implement`
+- The next phase is **`speckit-readiness`** (the look-ahead). Analyze's findings reach the owner **together with** readiness's, as one question set with a recommended answer for each, so the owner answers once. Readiness re-runs these checks itself when no analyze report is in its session, so a finding left open here still reaches the owner.
 - If only LOW/MEDIUM: User may proceed, but provide improvement suggestions
 - Provide explicit command suggestions: e.g., "Run speckit-specify with refinement", "Run speckit-plan to adjust architecture", "Manually edit tasks.md to add coverage for 'performance-metrics'"
 

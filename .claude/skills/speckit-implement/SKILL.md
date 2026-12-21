@@ -21,9 +21,10 @@ Call the result `FEATURE` (repo-relative, e.g. `specs/features/002-report-export
 
 1. Run `bash .specify/scripts/bash/preflight.sh <FEATURE>` to print the feature's artifacts and its next valid phase.
 2. Gate on plan + tasks: `bash .specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks`. If it exits non-zero or prints an ERROR, **STOP** and run the named prerequisite skill (**speckit-plan** or **speckit-tasks**) first. Never write implementation code without both `plan.md` and `tasks.md`.
-3. **Constitution gate:** if `.specify/memory/constitution.md` is missing, or `grep -qE '\[[A-Z][A-Z0-9_]+\]|<!-- Example:|TODO' .specify/memory/constitution.md` matches — meaning it still holds bracketed template placeholders, the template's `<!-- Example: -->` guidance, or `TODO` markers — **STOP** with: "The constitution is still a template — run speckit-constitution first."
+3. **Readiness gate:** `SPECIFY_FEATURE_DIRECTORY=<FEATURE> SPECIFY_FEATURE_NO_PERSIST=1 bash .specify/scripts/bash/check-readiness.sh`. If it exits non-zero — `readiness.md` is missing, its verdict is `NOT READY`, its `Tasks digest` doesn't match `tasks-digest.sh` run on the current `tasks.md`, or its PARTIAL boundary task is already done — **STOP** and tell the user to run the **speckit-readiness** skill. On `PARTIAL: ends before Tnnn`, implement only the tasks before Tnnn, and say so at the start of your reply. If it prints a WARNING that design docs changed since the report, say so at the start of your reply and in the completion report, and carry on. The only bypass is the user's explicit words in this request (e.g. "skip readiness"): then go on without the gate and record the waiver in the completion report.
+4. **Constitution gate:** if `.specify/memory/constitution.md` is missing, or `grep -qE '\[[A-Z][A-Z0-9_]+\]|<!-- Example:|TODO' .specify/memory/constitution.md` matches — meaning it still holds bracketed template placeholders, the template's `<!-- Example: -->` guidance, or `TODO` markers — **STOP** with: "The constitution is still a template — run speckit-constitution first."
 
-Do not proceed past this Preflight until the gate above is satisfied.
+Do not proceed past this Preflight until the gates above are satisfied.
 
 **Shared artifacts.** This skill writes freely only inside `FEATURE` (and, for implementation, source code — code conflicts between features are ordinary merges). Any other document or record that several features change — the constitution, `CLAUDE.md`, decision logs such as `DECISIONS.md`, the `docs/` set, changelogs — is a shared artifact. Before changing one, find it in the **Shared artifacts** table in `CLAUDE.md` and follow its rule. If it isn't listed, don't invent a convention: make the smallest append-only change, tag it with the feature id (e.g. `[004]`), never edit or reorder another feature's entries, and list the file under "Unlisted shared artifacts" in your report so a rule gets added.
 
@@ -135,6 +136,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Execution flow**: Order and dependency requirements
 
 6. Execute implementation following the task plan:
+   - **Range**: on a PARTIAL readiness verdict, stop before its boundary task Tnnn
    - **Phase-by-phase execution**: Complete each phase before moving to the next
    - **Respect dependencies**: Run sequential tasks in order, parallel tasks [P] can run together
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
@@ -150,7 +152,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 8. Progress tracking and error handling:
    - Report progress after each completed task
-   - Halt execution if any non-parallel task fails
+   - Halt execution if any non-parallel task fails and the failure is a stop (see "What you may fix yourself, and what stops you")
    - For parallel tasks [P], continue with successful tasks, report failed ones
    - Provide clear error messages with context for debugging
    - Suggest next steps if implementation cannot proceed
@@ -164,12 +166,44 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 Note: This command assumes a complete task breakdown exists in tasks.md. If tasks are incomplete or missing, suggest running `speckit-tasks` first to regenerate the task list.
 
+## What you may fix yourself, and what stops you
+
+The readiness report exists so that a run doesn't stop on things that were knowable. When a
+gate or test goes red during implementation, decide which kind it is.
+
+**Fix it yourself**, and record each one in `FEATURE/research.md` under `## Self-decided`
+(create the heading if missing) as `- SELF-DECIDED (Tnnn, YYYY-MM-DD): <what, and why>`:
+
+- a missing entry in an expected list (module list, route list, registry) for something this
+  feature adds;
+- a test's environment: the setup it needs to run (environment variables, test config, paths),
+  never what it asserts;
+- a fixture restored to its committed state;
+- an API document regenerated with the repository's own generator, not edited by hand;
+- a census count, where it grows only by this feature's own additions;
+- a formatting or lint fix that changes no behaviour (never by disabling the rule).
+
+**Stop only for:**
+
+- a business rule the spec and its decisions don't cover;
+- a constitution exception;
+- a change to a published contract the spec doesn't name;
+- a change to existing behaviour outside this feature.
+
+Never make something pass by weakening it: a gate, test or rule that would have to be relaxed
+is a stop, not a fix.
+
 ## Completion Report
 
-Report final status with summary of completed work.
+Report final status with summary of completed work, and:
+
+- the readiness state used (READY, or PARTIAL and the task it stopped before), or the user's
+  waiver in their own words if the gate was skipped;
+- every `SELF-DECIDED` entry added to `research.md`;
+- any WARNING the readiness gate printed about design docs changed since the report.
 
 ## Done When
 
-- [ ] All tasks in tasks.md completed and marked `[X]`
+- [ ] All tasks in the readiness report's range completed and marked `[X]` (on PARTIAL, every task before the boundary task)
 - [ ] Implementation validated against specification, plan, and test coverage
 - [ ] Completion reported to user with summary of completed work
