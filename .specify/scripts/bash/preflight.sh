@@ -12,6 +12,10 @@
 # leftover .specify/feature.json is reported, never followed. Feature numbers used by more
 # than one directory are flagged. The feature is never resolved from the git branch name.
 # Cloud sessions stay on the current branch.
+#
+# Once tasks.md exists, the readiness report (readiness.md, from speckit-readiness) decides
+# between speckit-readiness and speckit-implement: its state comes from check-readiness.sh
+# (missing / stale / NOT READY / PARTIAL / READY), which is also read-only.
 
 set -euo pipefail
 
@@ -59,11 +63,51 @@ next_phase() {
         echo "speckit-tasks (break plan.md into tasks.md)"
     else
         open=$(grep -cE '^[[:space:]]*- \[ \]' "$dir/tasks.md" 2>/dev/null || true)
-        if [ "${open:-0}" -gt 0 ]; then
-            echo "speckit-analyze / speckit-implement ($open open tasks)"
-        else
+        if [ "${open:-0}" -eq 0 ]; then
             echo "speckit-converge (all tasks checked; verify the code against the spec)"
+            return
         fi
+        local st; st="$(readiness_state "$dir")"
+        case "$st" in
+            ready)
+                echo "speckit-implement ($open open tasks; readiness READY)" ;;
+            partial:*)
+                echo "speckit-implement up to, not including, ${st#partial:} ($open open tasks; readiness PARTIAL)" ;;
+            partial-passed:*)
+                echo "speckit-readiness (${st#partial-passed:} is done; re-run for the rest of the range)" ;;
+            stale)
+                echo "speckit-readiness (tasks.md changed since readiness.md was written)" ;;
+            not-ready)
+                echo "speckit-readiness (readiness.md is NOT READY; answer its questions, then re-run)" ;;
+            invalid)
+                echo "speckit-readiness (readiness.md has no valid verdict or digest)" ;;
+            *)
+                echo "speckit-readiness (no readiness report yet; $open open tasks)" ;;
+        esac
+    fi
+}
+
+# Readiness report state for a feature directory; see check-readiness.sh.
+readiness_state() {
+    bash "$SCRIPT_DIR/check-readiness.sh" --status "$1" 2>/dev/null || echo "invalid"
+}
+
+# One artifact-list line for readiness.md, with its state.
+show_readiness() {
+    local dir="$1" state drift
+    state="$(readiness_state "$dir")"
+    case "$state" in
+        missing)          echo "  [ ] readiness.md" ;;
+        ready)            echo "  [x] readiness.md — READY" ;;
+        partial:*)        echo "  [x] readiness.md — PARTIAL: ends before ${state#partial:}" ;;
+        partial-passed:*) echo "  [x] readiness.md — PARTIAL: ends before ${state#partial-passed:} (done; re-run)" ;;
+        not-ready)        echo "  [x] readiness.md — NOT READY" ;;
+        stale)            echo "  [x] readiness.md — stale (tasks.md changed; digest mismatch)" ;;
+        *)                echo "  [x] readiness.md — invalid (no valid verdict or digest)" ;;
+    esac
+    if [ "$state" != "missing" ]; then
+        drift="$(bash "$SCRIPT_DIR/check-readiness.sh" --drift "$dir" 2>/dev/null || true)"
+        [ -z "$drift" ] || echo "      note: changed since readiness.md was committed: $drift"
     fi
 }
 
@@ -77,6 +121,7 @@ show_feature() {
     exists "$dir/spec.md"  "spec.md"
     exists "$dir/plan.md"  "plan.md"
     exists "$dir/tasks.md" "tasks.md"
+    show_readiness "$dir"
     # Optional design docs
     [ -f "$dir/research.md" ]   && echo "  [x] research.md"
     [ -f "$dir/data-model.md" ] && echo "  [x] data-model.md"
