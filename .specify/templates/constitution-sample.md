@@ -321,11 +321,15 @@ numbers; do not replace them with aspirational language.
 
 - **SDD phases**: `speckit-constitution` → `speckit-specify` → `speckit-clarify`
   → `speckit-plan` → `speckit-tasks` → (`speckit-analyze` / `speckit-checklist`)
-  → `speckit-implement` → `speckit-converge`. One phase per session; each phase
-  commits its artifact before the next session starts.
+  → `speckit-readiness` → `speckit-implement` → `speckit-converge`. One phase
+  per session; each phase commits its artifact before the next session starts.
+- **Look-ahead**: before implementation, a look-ahead probes the gates, traces
+  data and counts real data; its readiness report gates implementation.
 - **Hard gates**: no `plan.md` against an unfilled constitution or unresolved
   `[NEEDS CLARIFICATION]`; no `tasks.md` without `plan.md`; no code without
-  both. Constitution conflicts are resolved by changing the spec / plan / tasks
+  both, nor without a current readiness report (verdict READY or PARTIAL,
+  digest matching `tasks.md`) unless the owner waives it in the request.
+  Constitution conflicts are resolved by changing the spec / plan / tasks
   or by amending this file, never by ignoring the principle.
 - **Branches**: [BRANCH_MODEL]. Sessions work on the current branch only and
   never create or switch branches. `main` is protected; changes land by pull

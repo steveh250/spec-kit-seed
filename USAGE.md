@@ -31,6 +31,9 @@ for its skill by name; Claude runs the scripts, writes the artifacts, and commit
   - No `plan.md` until the constitution is *filled* (not the template) and `spec.md` has no
     unresolved `[NEEDS CLARIFICATION]` markers.
   - No `tasks.md` without `plan.md`; no implementation without both `plan.md` and `tasks.md`.
+  - No implementation without a current readiness report (`readiness.md` with verdict READY
+    or PARTIAL and a digest matching `tasks.md`), unless you waive it in the implement
+    request (e.g. "skip readiness").
   - Any change in behaviour updates `spec.md` (and `plan.md`/`tasks.md` if affected) **before**
     the code. If a phase stops with a gate message, it's telling you which earlier phase to run.
 - **Stay on the current branch.** Cloud sessions only push to the branch they're on; the skills
@@ -154,11 +157,12 @@ artifacts live together under `specs/features/<NNN-short-name>/` (e.g.
 The pipeline:
 
 ```
-specify → clarify (if needed) → plan → tasks → [analyze] [checklist] → implement → converge
+specify → clarify (if needed) → plan → tasks → [analyze] [checklist] → readiness → implement → converge
 ```
 
-`[analyze]` and `[checklist]` are optional quality gates. Do one phase per session; commit each
-artifact before moving on.
+`[analyze]` and `[checklist]` are optional sessions (readiness runs analyze's checks anyway).
+`readiness` is required before implement. Do one phase per session; commit each artifact
+before moving on.
 
 ### Phase 1 — `speckit-specify`: what & why (no tech)
 
@@ -232,6 +236,8 @@ Quality gates before you write code. Both are non-destructive.
 - **`speckit-analyze`** (requires spec + plan + tasks): a cross-artifact consistency report —
   finds contradictions, duplication, ambiguities, coverage gaps, and constitution conflicts
   across the three files. Fix anything it flags in the relevant artifact's phase, then re-run.
+  Running it on its own is optional: `speckit-readiness` runs the same checks and puts their
+  CRITICAL and HIGH findings to you in its question list.
 
   > Use the **speckit-analyze** skill to check the spec, plan, and tasks for consistency.
 
@@ -241,9 +247,59 @@ Quality gates before you write code. Both are non-destructive.
 
   > Use the **speckit-checklist** skill to create a security checklist for this feature.
 
+### Phase 5b — `speckit-readiness`: the look-ahead
+
+**Requires:** filled constitution + `spec.md` + `plan.md` + `tasks.md`.
+**Produces:** `readiness.md` (and `census/<database>.sql` query files when the feature has
+rules that refuse or skip on data); may record your answers in `research.md` and make
+wording-only fixes to `tasks.md`.
+
+Why it exists: `speckit-analyze` checks the documents against each other. It can't tell
+whether the planned code will get through your repo's lint and CI gates, whether real data
+breaks a rule, or whether a value the plan relies on exists at all on the real run path.
+Implementation sessions, especially long or unattended ones, otherwise stop halfway on things
+that were knowable: a gate the planned code fails, a field nothing supplies at run time, a
+value a check constraint or closed enum refuses, a rule that errors on data that is common in
+production, a step only a human can do in the middle of the task list. The look-ahead finds
+these first, by planting the riskiest planned code in a scratch worktree and running the
+gates, tracing data end to end, sweeping closed value lists, and counting real data.
+
+Fresh session:
+
+> Use the **speckit-readiness** skill: is feature 003 ready to implement?
+
+It writes `readiness.md` with a verdict — `READY`, `PARTIAL: ends before Tnnn` (everything
+before the first task only a human can do), or `NOT READY` — and a digest of `tasks.md`, so
+the report goes stale the moment the task list changes (ticking a task doesn't count).
+
+**What you do:**
+
+1. **Answer the question list in one reply.** Analyze's findings and the look-ahead's come as
+   one numbered list (Q1, Q2…), each with options, consequences and a recommendation.
+2. **Run the census files** it names (`census/<database>.sql`): read-only `SELECT`s that return
+   counts only. It never runs them itself.
+3. **Re-run it with the answers and counts in the request:**
+
+   > Use the **speckit-readiness** skill for feature 003. Answers: Q1 a, Q2 b, Q3 keep.
+   > Census counts: invoices_without_email 412, orders_without_region 0.
+
+   It records your answers in `research.md` (`## Owner answers`) and re-checks. If an answer
+   changes the spec, plan or tasks, it tells you which phase to run first (e.g.
+   `speckit-tasks` to add a migration task); run that, then readiness again.
+
+**The CI probe.** Local gates always run in a scratch worktree. Pushing a draft probe PR so CI
+runs too needs a branch other than the session's, which cloud sessions usually can't push, so
+the look-ahead does it only when your request or `CLAUDE.md` allows probe branches. Otherwise
+it labels CI-only findings as predictions and gives you the commands to push the probe
+yourself.
+
+**On PARTIAL:** implement runs up to the boundary task. Do that human step, tick it, then run
+`speckit-readiness` again for the rest.
+
 ### Phase 6 — `speckit-implement`: build it
 
-**Requires:** filled constitution + `plan.md` + `tasks.md`.
+**Requires:** filled constitution + `plan.md` + `tasks.md` + a current `readiness.md` (READY or
+PARTIAL, digest matching `tasks.md`).
 **Produces:** the actual code, with tasks checked off in `tasks.md` as they're completed.
 
 Fresh session:
@@ -265,8 +321,9 @@ If implementation drifted from the plan, or work remains, run this to reconcile:
 > and list what's left.
 
 It assesses the codebase against spec/plan/tasks and **appends any remaining unbuilt work back
-to `tasks.md`**, so a follow-up `speckit-implement` session can finish it. Loop implement ↔
-converge until nothing new is appended.
+to `tasks.md`**, so a follow-up `speckit-implement` session can finish it. Appending changes
+the task digest, so run `speckit-readiness` for the appended range before that implement
+session. Loop readiness → implement → converge until nothing new is appended.
 
 ---
 
@@ -281,7 +338,8 @@ converge until nothing new is appended.
 | Tasks | `speckit-tasks` | `plan.md` | `tasks.md` |
 | Analyze | `speckit-analyze` | spec + plan + tasks | consistency report (no file changes) |
 | Checklist | `speckit-checklist` | `plan.md` | `checklists/*.md` |
-| Implement | `speckit-implement` | constitution + plan + tasks | source code; `tasks.md` checkboxes |
+| Readiness | `speckit-readiness` | constitution + spec + plan + tasks | `readiness.md`, `census/*.sql`; answers in `research.md` |
+| Implement | `speckit-implement` | constitution + plan + tasks + current `readiness.md` | source code; `tasks.md` checkboxes |
 | Converge | `speckit-converge` | spec + plan + tasks | appends remaining work to `tasks.md` |
 
 ## Starting a second feature
@@ -331,6 +389,9 @@ same branch or on separate branches:
   back when the phase is done (e.g. `git worktree add ../app-004 -b agent/004 development`).
   The skills themselves never create or switch branches. If your constitution or `CLAUDE.md`
   branch model forbids such branches, run parallel agents as cloud sessions instead.
+- **Readiness is per feature, the census is not.** Each feature's `readiness.md` covers only
+  its own tasks, but its real-data census counts every feature that uses a shared rule, so a
+  rule that one feature tightens is counted where the others rely on it too.
 - Code-level conflicts between features are ordinary merge conflicts; keep features that touch
   the same files in sequence rather than in parallel.
 

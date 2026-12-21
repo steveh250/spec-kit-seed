@@ -81,6 +81,8 @@ Output path to generated tasks.md and summary:
 - Independent test criteria for each story
 - Suggested MVP scope (typically just User Story 1)
 - Format validation: Confirm ALL tasks follow the checklist format (checkbox, ID, labels, file paths)
+- Attended tasks: every task marked `[attended]`, and confirmation that each comes after the unattended work before it
+- Next phase: `speckit-analyze` (optional as a standalone session) and any optional `speckit-checklist`, then **`speckit-readiness`** (the look-ahead), whose report gates `speckit-implement`
 
 Context for task generation: $ARGUMENTS
 
@@ -97,27 +99,32 @@ The tasks.md should be immediately executable - each task must be specific enoug
 Every task MUST strictly follow this format:
 
 ```text
-- [ ] [TaskID] [P?] [Story?] Description with file path
+- [ ] [TaskID] [attended?] [P?] [Story?] Description with file path
 ```
+
+Keep each task on one line: the readiness report's digest (`tasks-digest.sh`) reads only task
+lines, so detail on a continuation line is invisible to it.
 
 **Format Components**:
 
 1. **Checkbox**: ALWAYS start with `- [ ]` (markdown checkbox)
 2. **Task ID**: Sequential number (T001, T002, T003...) in execution order
-3. **[P] marker**: Include ONLY if task is parallelizable (different files, no dependencies on incomplete tasks)
-4. **[Story] label**: REQUIRED for user story phase tasks only
+3. **[attended] marker** (optional): straight after the Task ID, ONLY for a task that needs a human: a credential, a step on a host, a recording only CI can produce, or a decision. Place each attended task after the unattended work before it, so an unattended run gets as far as possible. Don't mark a task attended because it *mentions* a person; reword it instead (e.g. "use the column named in data-model.md", not "ask the owner which column").
+4. **[P] marker**: Include ONLY if task is parallelizable (different files, no dependencies on incomplete tasks)
+5. **[Story] label**: REQUIRED for user story phase tasks only
    - Format: [US1], [US2], [US3], etc. (maps to user stories from spec.md)
    - Setup phase: NO story label
    - Foundational phase: NO story label
    - User Story phases: MUST have story label
    - Polish phase: NO story label
-5. **Description**: Clear action with exact file path
+6. **Description**: Clear action with exact file path
 
 **Examples**:
 
 - ✅ CORRECT: `- [ ] T001 Add feature flag config in .env.example`
 - ✅ CORRECT: `- [ ] T005 [P] Implement authentication middleware in src/middleware/auth.py`
 - ✅ CORRECT: `- [ ] T012 [P] [US1] Add rule-list table component in src/components/RuleList.tsx`
+- ✅ CORRECT: `- [ ] T030 [attended] [US2] Record the payment sandbox response in tests/fixtures/payment.json`
 - ❌ WRONG: `T001 [US1] Create model` (missing checkbox)
 - ❌ WRONG: `- [ ] [US1] Create User model` (missing Task ID)
 - ❌ WRONG: `- [ ] T001 [US1] Create model` (missing file path)
@@ -134,7 +141,7 @@ tag so each task names where it lands and a session can install one toolchain an
 contiguous block:
 
 ```text
-- [ ] [TaskID] [Deploy] [P?] [Story?] Description with file path
+- [ ] [TaskID] [attended?] [Deploy] [P?] [Story?] Description with file path
 ```
 
 1. Derive the deployable tags and their test commands from plan.md's project structure —
@@ -188,6 +195,19 @@ If you enable deployable tags, add the matching tag legend/table to the target r
    - Shared infrastructure → Setup phase (Phase 1)
    - Foundational/blocking tasks → Foundational phase (Phase 2)
    - Story-specific setup → within that story's phase
+
+### What a change carries in the same range
+
+A task that changes something a gate compares against carries the follow-up work in the same
+range as the change, never a later one (in the same task, or in a task straight after it):
+
+- a task that changes a **recorded response** (fixture, snapshot, golden file) carries its
+  re-recording;
+- a task that adds or changes a **route** carries its API-document regeneration and any route
+  counts a test asserts;
+- a task that adds a **test module** carries its entry in any expected-module list.
+
+Otherwise an implement session that stops at a range boundary leaves the gates red.
 
 ### Phase Structure
 

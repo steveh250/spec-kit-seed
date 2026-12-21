@@ -62,6 +62,10 @@ of the code relative to the feature's artifacts — no git, no branch comparison
 When the codebase already satisfies everything, the command MUST leave `tasks.md`
 **byte-for-byte unchanged** (no empty Convergence header) and report a clean result.
 
+Appending tasks makes the feature's readiness report stale (its `Tasks digest` no longer
+matches), so `speckit-implement` will not run the appended range until `speckit-readiness`
+has run again. Converge never edits `readiness.md` itself.
+
 **Constitution Authority**: The project constitution (`.specify/memory/constitution.md`) is
 **non-negotiable**. Code that violates a MUST principle is the highest-severity finding and
 produces a corresponding remediation task. If the constitution is an unfilled template,
@@ -214,7 +218,9 @@ Append to the **end** of `tasks.md`, per the append contract:
 ### 8. Provide Next Actions (Handoff)
 
 - On `tasks_appended`: state how many tasks were appended under which phase, and recommend
-  running `speckit-implement` to complete them; note that a follow-up converge
-  run will find fewer or no remaining items.
+  running `speckit-readiness` for the appended range, then `speckit-implement` to complete
+  them. Appending tasks changes the task digest, so the feature's `readiness.md` is now stale
+  and the next implement session stops until a fresh readiness report covers the appended
+  range. Note that a follow-up converge run will find fewer or no remaining items.
 - On `converged`: recommend proceeding to review / opening a PR. No further implement pass
   is needed for this feature's specified scope.

@@ -37,8 +37,20 @@ sources are preserved under `.specify/upstream/<tag>/` for diffing on upgrade.
 - `.specify/templates/constitution-sample.md` — a pre-filled constitution baseline (the
   owner's recurring principles, with `[ALL_CAPS]` tokens for project-specific values).
   `speckit-constitution` starts from it when present. Not an upstream file.
-- `.claude/skills/speckit-*/SKILL.md` (9 skills) — generated from the upstream
-  `templates/commands/*.md` prompts (see deviations below).
+- `.claude/skills/speckit-*/SKILL.md` (10 skills) — nine generated from the upstream
+  `templates/commands/*.md` prompts (see deviations below), plus `speckit-readiness`, which
+  has no upstream counterpart (deviation 14).
+- `.claude/skills/speckit-readiness/SKILL.md` — the look-ahead phase between analyze and
+  implement; writes `readiness.md` (deviation 14).
+- `.specify/templates/readiness-template.md` — the readiness report's structure: header block
+  (verdict, range, tasks digest, commit read) and nine sections, with guidance comments.
+- `.specify/scripts/bash/tasks-digest.sh` — prints `sha256:<hex>` over a `tasks.md`'s task
+  lines with checkboxes normalised, so ticking a task leaves it unchanged and any other change
+  to the task list changes it. Read-only.
+- `.specify/scripts/bash/check-readiness.sh` — the implement gate: passes only when
+  `readiness.md` says READY or PARTIAL and its digest matches `tasks.md`; `--status` and
+  `--drift` feed `preflight.sh`. Read-only. Kept separate so `check-prerequisites.sh` stays
+  verbatim.
 - The `## Spec-Driven Development (SDD)` section pasted into this repo's root `CLAUDE.md`.
 
 ## Deviations from upstream (and why)
@@ -51,7 +63,8 @@ sources are preserved under `.specify/upstream/<tag>/` for diffing on upgrade.
 2. **Preflight hard-stops.** Every skill opens with a Preflight block that resolves the
    active feature and stops with an actionable message if its prerequisite artifact is
    missing (plan requires spec.md and no unresolved `[NEEDS CLARIFICATION]`; tasks require
-   plan.md; implement requires plan.md + tasks.md; analyze/converge also require spec.md,
+   plan.md; implement requires plan.md + tasks.md and a current readiness.md (deviation 14);
+   analyze/converge/readiness also require spec.md,
    matching upstream's `--require-spec` since v1.0.3; etc.). Upstream relied
    on the invoking command's `scripts:` frontmatter alone.
 
@@ -149,6 +162,32 @@ sources are preserved under `.specify/upstream/<tag>/` for diffing on upgrade.
     shared file it doesn't list, and flag that file in their report. The upgrade prompt in
     the seed's `INSTALL.md` takes an inventory of an existing project's shared files and
     proposes rules for approval.
+
+14. **Readiness (look-ahead) phase.** Upstream goes from `analyze` straight to `implement`.
+    `analyze` is read-only and checks the documents against each other; it cannot tell
+    whether the planned code gets through the repository's gates, whether real data breaks
+    a rule, or whether a value the plan relies on exists on the real run path. On a large
+    real project, implementation sessions, especially long or unattended ones, kept stopping
+    halfway on things that were knowable beforehand: a lint or CI gate the planned code
+    failed; a field nothing supplied at run time; a value refused by a database check
+    constraint or a closed enum; a rule that errored on data that turned out to be common in
+    production; a step only a human could do, in the middle of the task list. The seed adds
+    `speckit-readiness`, which plants the riskiest planned code in a scratch worktree and
+    runs the gates (a CI probe PR only where probe branches are allowed, since cloud
+    sessions push only to their own branch), runs the planned behaviour through the real
+    entry point with edge values, counts each refusing rule on real data through read-only
+    query files the owner runs, traces every value to its source, sweeps closed value lists,
+    and sorts out steps only a human can do. It writes `readiness.md` (READY / PARTIAL: ends
+    before Tnnn / NOT READY) with a digest of the task list (`tasks-digest.sh`), and puts
+    analyze's findings and its own to the owner as one question set. `speckit-implement`
+    gates on it (`check-readiness.sh`; waivable only in the request) and gains a list of
+    what it may fix itself (`SELF-DECIDED` in `research.md`) and what stops it.
+    `speckit-tasks` gains an optional `[attended]` marker and keeps follow-up work (a
+    re-recording, an API-document regeneration, an expected-list entry) in the same range as
+    the change. `speckit-converge` notes that appending tasks makes the report stale, and
+    `preflight.sh` shows the report's state and routes to readiness or implement. The gate is
+    a seed-owned script rather than a `check-prerequisites.sh` flag, so that file stays
+    verbatim.
 
 ## Upstream baseline (for upgrades)
 

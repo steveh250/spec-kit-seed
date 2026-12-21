@@ -17,14 +17,14 @@ When these files are their own repository, they sit at the **repo root**:
 INSTALL.md                     ← this file (seed tooling — delete it from each seeded project)
 CLAUDE.snippet.md              ← source text to merge into the target repo's CLAUDE.md, then delete
 .claude/
-└── skills/speckit-*/SKILL.md  ← 9 SDD phase skills
+└── skills/speckit-*/SKILL.md  ← 10 SDD phase skills
 .specify/
 ├── README.md                  ← provenance + upgrade guide (keep — it travels into each project)
 ├── .gitignore                 ← keeps any leftover feature.json pointer out of git
 ├── integration.json           ← makes script messages name skills as /speckit-<phase>
 ├── memory/constitution.md     ← unfilled template — filled per project
-├── scripts/bash/*.sh          ← preflight / prerequisite / path resolution
-├── templates/*.md             ← the five spec-kit templates
+├── scripts/bash/*.sh          ← preflight / prerequisite / path resolution / readiness gate + digest
+├── templates/*.md             ← the five spec-kit templates + readiness-template.md
 ├── templates/constitution-sample.md ← pre-filled constitution baseline (reusable principles)
 └── upstream/v1.2.2/           ← pristine upstream baseline, for upgrades
 ```
@@ -124,8 +124,8 @@ Run the phases in order, **one phase per session**, each invoked by skill name �
 by asking Claude (e.g. "Use the speckit-constitution skill to draft our principles"):
 
 `speckit-constitution` → `speckit-specify` → `speckit-clarify` (if needed) → `speckit-plan` →
-`speckit-tasks` → `speckit-analyze` / `speckit-checklist` (optional) → `speckit-implement` →
-`speckit-converge`.
+`speckit-tasks` → `speckit-analyze` / `speckit-checklist` (optional) → `speckit-readiness` →
+`speckit-implement` → `speckit-converge`.
 
 The constitution starts as an unfilled template; `speckit-constitution` fills it, and the hard
 gates in `speckit-plan` / `speckit-tasks` / `speckit-implement` stay locked until it is filled.
@@ -222,6 +222,34 @@ integration branch (the branch features merge into, e.g. `development`) and past
 
 Nothing in `specs/` needs migrating. Check `.specify/README.md` ("Changes in this refresh")
 for behaviour changes to tell the team about.
+
+### Upgrading to the readiness (look-ahead) phase
+
+A project seeded before the readiness phase (deviation 14 in `.specify/README.md`) is brought
+up to date by the same prompt, plus these points to check:
+
+1. **Copy the new files.** Step 1 of the prompt brings them in with the seed-owned paths:
+   `.claude/skills/speckit-readiness/`, `.specify/templates/readiness-template.md`,
+   `.specify/scripts/bash/tasks-digest.sh` and `.specify/scripts/bash/check-readiness.sh`.
+2. **Apply the skill and script changes.** The same step replaces `speckit-implement`
+   (readiness gate, what it may fix itself), `speckit-tasks` (`[attended]`, follow-up work in
+   the same range), `speckit-analyze`, `speckit-converge` and `preflight.sh`. If the project
+   has local edits to any of them, re-apply those on top and show the diff.
+3. **Update `CLAUDE.md` from the snippet** (step 2 of the prompt): the phase order now has
+   `speckit-readiness → readiness.md` as phase 8, the hard gates include "no implementation
+   without a current readiness report … unless the owner waives it in the request", and task
+   tagging mentions `[attended]`. If the constitution came from the sample, step 4 should also
+   propose adding readiness to its *Development Workflow* phases and hard gates (a MINOR
+   bump).
+4. **Features already part-way through implementation** get a readiness report before their
+   next implement session: run `speckit-readiness` for each, naming the feature. Its range
+   covers the open tasks; ticked ones are listed as done. Features not yet implementing run
+   it as their next phase after tasks (and analyze). Features whose tasks are all ticked are
+   unaffected until converge appends tasks.
+5. **Sessions already running** keep the skill text they started with, so an implement session
+   started before the upgrade won't gate on readiness. Let it finish its phase (step 1 of the
+   rollout below) and start the next one fresh.
+
 
 ### Rolling the upgrade out while features are in flight
 
