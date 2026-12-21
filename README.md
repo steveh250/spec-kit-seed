@@ -11,8 +11,10 @@ the web — no terminal required**.
 
 ## What you get
 
-- **9 SDD phase skills** in `.claude/skills/speckit-*/` — constitution → specify → clarify →
-  plan → tasks → analyze → checklist → implement → converge.
+- **10 SDD phase skills** in `.claude/skills/speckit-*/` — constitution → specify → clarify →
+  plan → tasks → analyze → checklist → readiness → implement → converge. Readiness is the
+  look-ahead: before any code is written it probes the repo's gates, traces data end to end
+  and counts real data, and its report gates implementation.
 - **`.specify/`** — the scripts, templates, an unfilled constitution, and the pinned upstream
   baseline the skills rely on.
 - **`.specify/templates/constitution-sample.md`** — a pre-filled constitution baseline with
@@ -65,8 +67,8 @@ One phase per session, each invoked by skill name — just ask Claude (e.g. *"Us
 speckit-constitution skill to draft our principles"*):
 
 `speckit-constitution` → `speckit-specify` → `speckit-clarify` (if needed) → `speckit-plan` →
-`speckit-tasks` → `speckit-analyze` / `speckit-checklist` (optional) → `speckit-implement` →
-`speckit-converge`.
+`speckit-tasks` → `speckit-analyze` / `speckit-checklist` (optional) → `speckit-readiness` →
+`speckit-implement` → `speckit-converge`.
 
 The constitution ships as an unfilled template; `speckit-constitution` fills it, and the plan/
 tasks/implement gates stay locked until it is.

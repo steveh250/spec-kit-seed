@@ -43,15 +43,22 @@ deviations: `.specify/README.md`.
 5. `speckit-tasks` → `tasks.md` (dependency-ordered)
 6. `speckit-analyze` → cross-artifact consistency report (non-destructive)
 7. `speckit-checklist` → domain quality checklists (optional, repeatable)
-8. `speckit-implement` → writes the code from `tasks.md`
-9. `speckit-converge` → appends any unbuilt work back to `tasks.md`
+8. `speckit-readiness` → `readiness.md` (the look-ahead: probes the gates, traces data,
+   counts real data; its verdict gates implementation)
+9. `speckit-implement` → writes the code from `tasks.md`
+10. `speckit-converge` → appends any unbuilt work back to `tasks.md`
+
+Analyze's and readiness's findings reach the owner as **one question set**, each question
+with options and a recommended answer, so the owner answers once (in the request of the next
+`speckit-readiness` run).
 
 Invoke a phase with its skill (e.g. "Use the speckit-plan skill…"). Each skill opens with
 a Preflight that resolves the feature and **hard-stops** if its prerequisite artifact
 is missing. Name the feature in the request (e.g. "speckit-plan for feature 002"); with
 none named, the skill uses the only feature, or lists them and asks.
 
-**Task tagging:** every task in `tasks.md` carries a Task ID, an optional `[P]`
+**Task tagging:** every task in `tasks.md` carries a Task ID, an optional `[attended]` marker
+(a task that needs a human; placed after the unattended work), an optional `[P]`
 (parallelizable) marker, a `[US#]` story label in user-story phases, and an exact file path.
 <!-- FILL IN (multi-deployable repos only): if this repo has more than one deployable,
      also require a [deploy] tag on every task naming which deployable it lands in
@@ -76,6 +83,8 @@ none named, the skill uses the only feature, or lists them and asks.
 
 **Hard gates (do not bypass):**
 - No implementation code without both `plan.md` and `tasks.md` for the feature.
+- No implementation without a current readiness report (verdict READY or PARTIAL, digest
+  matching `tasks.md`), unless the owner waives it in the request.
 - No unresolved `[NEEDS CLARIFICATION]` markers may enter the plan phase — run
   `speckit-clarify` (or resolve them) first.
 - Any behaviour change updates `spec.md` (and, if affected, `plan.md`/`tasks.md`) **before** code.
